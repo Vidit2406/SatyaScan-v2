@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "SatyaScan: Deepfake Detector",
+  "version": "2.0",
+  "permissions": ["activeTab"],
+  "host_permissions": [
+    "http://127.0.0.1:8000/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": "icon.png"
+  }
+}

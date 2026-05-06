@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>SatyaScan v2</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="popup-container">
+    <h2 class="title">SatyaScan v2</h2>
+
+    <label for="imageInput" class="upload-label">
+        <span>📁 Upload Media (Img/Vid)</span>
+    </label>
+    <input type="file" id="imageInput" class="file-input" accept="image/*,video/*">
+
+    <div id="preview-container" class="preview hidden">
+      <img id="preview" src="" class="preview-img hidden" />
+      <video id="videoPreview" class="preview-img hidden" muted playsinline style="max-height: 200px; width: 100%; border-radius: 8px;"></video>
+    </div>
+
+    <button id="detectBtn" class="scan-btn">Start Analysis</button>
+
+    <div id="loader" class="loader hidden">
+      <div class="spinner"></div>
+      <p id="loaderMsg" class="loader-text">Analyzing frames...</p>
+    </div>
+
+    <div id="diagnostic-view" class="hidden">
+      <h3 style="font-size: 12px; color: #444; margin-bottom: 5px;">FORENSIC REASONING (XAI)</h3>
+      <img id="heatmapImg" src="" style="width: 100%; border-radius: 6px; border: 1px solid #ddd;">
+      <p id="reasonText" style="font-size: 11px; color: #666; margin-top: 5px;"></p>
+      <div class="consistency-container"><div id="consistencyBar"></div></div>
+    </div>
+
+    <div id="result" class="result-box hidden">
+      <span id="resultText"></span>
+    </div>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>
