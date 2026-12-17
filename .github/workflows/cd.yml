@@ -1,0 +1,82 @@
+name: Keyless OIDC CD Pipeline (AWS ECR & ECS)
+
+on:
+  workflow_dispatch:
+    inputs:
+      aws_region:
+        description: "Target AWS Region"
+        required: true
+        default: "ap-south-1"
+      ecs_cluster:
+        description: "Target ECS Fargate Cluster"
+        required: true
+        default: "satyascan-v2-cluster"
+      ecs_service:
+        description: "Target ECS Fargate Service"
+        required: true
+        default: "satyascan-v2-service"
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  build-scan-and-deploy:
+    name: OIDC Auth, Trivy Gate, ECR Push & ECS Rollout
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository (with Git LFS model)
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Configure AWS credentials via GitHub OIDC (Keyless)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_OIDC_ROLE_ARN }}
+          aws-region: ${{ inputs.aws_region }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build production Docker image (immutable SHA tag)
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          ECR_REPOSITORY: satyascan-v2-api
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker build -t "$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" .
+
+      - name: Pre-push Trivy vulnerability gate (fail on CRITICAL/HIGH)
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          ECR_REPOSITORY: satyascan-v2-api
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            ghcr.io/aquasecurity/trivy:latest image \
+            --format table \
+            --exit-code 1 \
+            --ignore-unfixed \
+            --severity CRITICAL,HIGH \
+            "$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+
+      - name: Push immutable image to KMS-encrypted ECR
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          ECR_REPOSITORY: satyascan-v2-api
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker push "$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+
+      - name: Trigger ECS Fargate rollout and wait for stability
+        run: |
+          aws ecs update-service \
+            --cluster "${{ inputs.ecs_cluster }}" \
+            --service "${{ inputs.ecs_service }}" \
+            --force-new-deployment
+          aws ecs wait services-stable \
+            --cluster "${{ inputs.ecs_cluster }}" \
+            --service "${{ inputs.ecs_service }}"
