@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   secret-scan:
     name: Secret Scanning (Gitleaks)
@@ -89,7 +93,7 @@ jobs:
       - name: Container runtime smoke test (/health)
         run: |
           docker run -d --name satyascan-smoke -p 8000:8000 satyascan-api:${{ github.sha }}
-          for i in $(seq 1 15); do
+          for i in $(seq 1 20); do
             if curl -sf http://127.0.0.1:8000/health; then
               echo ""
               echo "Smoke test passed!"
@@ -104,11 +108,12 @@ jobs:
           exit 1
 
       - name: Scan container image for vulnerabilities (Trivy)
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          image-ref: "satyascan-api:${{ github.sha }}"
-          format: "table"
-          exit-code: "1"
-          ignore-unfixed: true
-          vuln-type: "os,library"
-          severity: "CRITICAL,HIGH"
+        run: |
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            ghcr.io/aquasecurity/trivy:latest image \
+            --format table \
+            --exit-code 1 \
+            --ignore-unfixed \
+            --severity CRITICAL,HIGH \
+            satyascan-api:${{ github.sha }}
