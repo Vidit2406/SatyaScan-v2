@@ -1,0 +1,23 @@
+.git
+.gitignore
+.gitattributes
+README.md
+__pycache__
+*.pyc
+.venv
+venv/
+
+# Chrome Extension files (not needed in backend container)
+manifest.json
+popup.html
+popup.js
+styles.css
+icon.png
+
+
+
+# CI, Tests & IaC (not needed in runtime container)
+.github
+tests
+requirements-dev.txt
+terraform
